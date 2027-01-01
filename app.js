@@ -1,0 +1,180 @@
+const DB_NAME = "bdf-local-workspace";
+const DB_VERSION = 1;
+const STORE_NAME = "handles";
+const FOLDERS = ["research", "script", "narration", "visuals", "scenes", "subtitles", "exports"];
+let rootHandle = null;
+let projects = [];
+
+const $ = (id) => document.getElementById(id);
+const toast = (message) => {
+  const node = $("toast");
+  node.textContent = message;
+  node.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => node.classList.remove("show"), 2600);
+};
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function saveHandle(handle) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(handle, "root");
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+async function loadHandle() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE_NAME).objectStore(STORE_NAME).get("root");
+    request.onsuccess = () => { db.close(); resolve(request.result || null); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+async function ensurePermission(handle, write = true) {
+  const options = { mode: write ? "readwrite" : "read" };
+  if (await handle.queryPermission(options) === "granted") return true;
+  return (await handle.requestPermission(options)) === "granted";
+}
+async function getOrCreateDir(parent, name) {
+  return parent.getDirectoryHandle(name, { create: true });
+}
+async function readProjects() {
+  projects = [];
+  if (!rootHandle) return;
+  const projectsDir = await getOrCreateDir(rootHandle, "projects");
+  for await (const [slug, handle] of projectsDir.entries()) {
+    if (handle.kind !== "directory") continue;
+    try {
+      const file = await handle.getFileHandle("project.json");
+      const data = JSON.parse(await (await file.getFile()).text());
+      projects.push({ ...data, slug });
+    } catch (error) {
+      console.warn("Skipping unreadable project", slug, error);
+    }
+  }
+  projects.sort((a,b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+}
+function slugify(value) {
+  return value.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0,64) || "documentary";
+}
+async function connectFolder() {
+  if (!("showDirectoryPicker" in window)) {
+    toast("Please open this studio in Chrome on your Mac.");
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({ id: "bdf-workspace", mode: "readwrite" });
+    if (!(await ensurePermission(handle))) { toast("Folder permission was not granted."); return; }
+    rootHandle = handle;
+    await saveHandle(handle);
+    await getOrCreateDir(rootHandle, "projects");
+    await getOrCreateDir(rootHandle, "exports");
+    await refresh();
+    toast("Your Mac folder is connected.");
+  } catch (error) {
+    if (error.name !== "AbortError") toast("Could not connect that folder.");
+  }
+}
+async function createProject(title, description) {
+  if (!rootHandle || !(await ensurePermission(rootHandle))) throw new Error("Connect your local folder first.");
+  const projectsDir = await getOrCreateDir(rootHandle, "projects");
+  const base = slugify(title);
+  let slug = base, suffix = 2;
+  while (true) {
+    try { await projectsDir.getDirectoryHandle(slug); slug = base + "-" + suffix++; }
+    catch (error) { if (error.name === "NotFoundError") break; throw error; }
+  }
+  const projectDir = await projectsDir.getDirectoryHandle(slug, { create: true });
+  for (const folder of FOLDERS) await getOrCreateDir(projectDir, folder);
+  const now = new Date().toISOString();
+  const project = { id: crypto.randomUUID(), title, description, status: "In production", createdAt: now, updatedAt: now, version: 1 };
+  const file = await projectDir.getFileHandle("project.json", { create: true });
+  const writable = await file.createWritable();
+  await writable.write(JSON.stringify(project, null, 2));
+  await writable.close();
+  await refresh();
+  return project;
+}
+function renderProjects(targetId, limit = Infinity) {
+  const target = $(targetId);
+  const items = projects.slice(0, limit);
+  if (!items.length) {
+    target.innerHTML = '<div class="empty-state' + (targetId === "all-project-list" ? ' compact' : '') + '"><div class="empty-art">✳</div><h3>Your next great story starts here.</h3><p>Connect your Mac folder, then create your first documentary project.</p><button class="button button-outline" data-action="create">Create your first project <span>→</span></button></div>';
+    target.querySelector('[data-action="create"]')?.addEventListener("click", openProjectDialog);
+    return;
+  }
+  target.innerHTML = items.map(project => {
+    const date = new Date(project.updatedAt || project.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    return '<article class="project-card"><div class="project-card-top"><span class="project-icon">✳</span><span class="project-status">' + escapeHtml(project.status || "In production") + '</span></div><h3>' + escapeHtml(project.title) + '</h3><p>' + escapeHtml(project.description || "No description added yet.") + '</p><div class="project-card-foot"><span>Created ' + date + '</span><span>PROJECT ↗</span></div></article>';
+  }).join("");
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
+}
+async function refresh() {
+  if (rootHandle) await readProjects();
+  $("storage-status").textContent = rootHandle ? rootHandle.name : "Not connected";
+  $("storage-dot").classList.toggle("connected", !!rootHandle);
+  $("settings-folder").textContent = rootHandle ? rootHandle.name + " · On this Mac" : "No folder connected";
+  $("connect-banner").style.display = rootHandle ? "none" : "flex";
+  $("stat-projects").textContent = projects.length;
+  $("stat-active").textContent = projects.filter(p => p.status !== "Completed").length;
+  $("stat-completed").textContent = projects.filter(p => p.status === "Completed").length;
+  $("project-count").textContent = projects.length + (projects.length === 1 ? " project" : " projects");
+  renderProjects("project-list", 4);
+  renderProjects("all-project-list");
+}
+function openProjectDialog() {
+  if (!rootHandle) { toast("Connect your Mac folder first."); return; }
+  $("form-error").textContent = "";
+  $("project-form").reset();
+  $("project-dialog").showModal();
+  $("project-title").focus();
+}
+function setView(view) {
+  document.querySelectorAll(".view").forEach(node => node.classList.toggle("active-view", node.id === view + "-view"));
+  document.querySelectorAll(".nav-item[data-view]").forEach(node => node.classList.toggle("active", node.dataset.view === view));
+  $("breadcrumb-current").textContent = view.charAt(0).toUpperCase() + view.slice(1);
+}
+document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+["connect-folder","settings-connect"].forEach(id => $(id).addEventListener("click", connectFolder));
+["new-project-top","new-project-list","empty-create"].forEach(id => $(id).addEventListener("click", openProjectDialog));
+["close-dialog","cancel-dialog"].forEach(id => $(id).addEventListener("click", () => $("project-dialog").close()));
+$("project-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const title = $("project-title").value.trim();
+  if (!title) return;
+  try {
+    await createProject(title, $("project-description").value.trim());
+    $("project-dialog").close();
+    toast("Project created on your Mac.");
+    setView("projects");
+  } catch (error) {
+    $("form-error").textContent = error.message || "Could not create the project.";
+  }
+});
+(async function init() {
+  if (!("showDirectoryPicker" in window)) {
+    $("storage-status").textContent = "Use Chrome on desktop";
+  }
+  try {
+    const saved = await loadHandle();
+    if (saved && await ensurePermission(saved, false)) {
+      rootHandle = saved;
+      await refresh();
+    } else {
+      await refresh();
+    }
+  } catch (error) {
+    console.warn("Local workspace needs reconnection", error);
+    await refresh();
+  }
+})();
