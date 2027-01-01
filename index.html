@@ -68,6 +68,30 @@
         <div id="all-project-list" class="project-grid"><div class="empty-state compact"><h3>No projects yet</h3><p>Connect your local folder to get started.</p></div></div>
       </section>
 
+      <section class="view" id="project-view">
+        <div class="project-workspace-header">
+          <button class="text-button" id="back-to-projects">← All projects</button>
+          <div class="project-workspace-title">
+            <div class="eyebrow">PROJECT WORKSPACE</div>
+            <h1 id="workspace-title">Documentary project</h1>
+            <p class="page-intro" id="workspace-description"></p>
+          </div>
+        </div>
+        <div class="document-toolbar">
+          <div class="document-tabs" role="tablist" aria-label="Project documents">
+            <button class="document-tab active" data-document="research" role="tab" aria-selected="true">Research brief</button>
+            <button class="document-tab" data-document="script" role="tab" aria-selected="false">Documentary script</button>
+          </div>
+          <div class="document-actions"><span id="document-status" class="muted">Saved on your Mac</span><button class="button button-primary" id="save-document">Save changes</button></div>
+        </div>
+        <div class="editor-panel">
+          <div class="editor-heading"><div><div class="eyebrow" id="document-eyebrow">RESEARCH</div><h2 id="document-heading">Research brief</h2></div><span class="policy-tag">SAVED LOCALLY</span></div>
+          <p class="editor-hint" id="document-hint">Collect facts, sources, key dates and unanswered questions for this story.</p>
+          <textarea id="document-editor" class="document-editor" spellcheck="true" placeholder="Start developing your story..."></textarea>
+          <div class="editor-footer"><span>Plain text / Markdown supported</span><span id="document-path">research/research.md</span></div>
+        </div>
+      </section>
+
       <section class="view" id="settings-view">
         <div class="page-header"><div><div class="eyebrow">PREFERENCES</div><h1>Settings</h1><p class="page-intro">Your storage, privacy and workspace preferences.</p></div></div>
         <div class="settings-panel"><div class="settings-row"><div><strong>Local project folder</strong><p id="settings-folder">No folder connected</p></div><button class="button button-outline" id="settings-connect">Choose folder</button></div><div class="settings-row"><div><strong>Storage policy</strong><p>Project files remain in the folder you choose. Nothing is uploaded automatically.</p></div><span class="policy-tag">LOCAL ONLY</span></div><div class="settings-row"><div><strong>Compute</strong><p>Optional Google Colab notebooks will handle supported AI workloads. Sessions and free-tier access are not guaranteed.</p></div><span class="policy-tag">OPTIONAL</span></div></div>
