@@ -1,0 +1,44 @@
+# Bengali Documentary Factory
+
+A browser-first production studio for Bengali documentary creators.
+
+## Architecture
+
+- **GitHub** stores the application source and Colab notebooks.
+- **GitHub Pages** hosts the static browser application.
+- **Google Colab Free** is an optional compute workspace for AI-heavy jobs. Availability and limits vary; this project does not promise unlimited free compute.
+- **Your Mac** is the permanent storage location for projects and generated media. The browser app writes into a folder you choose using the File System Access API (Chrome/Edge desktop).
+
+No Cloudflare R2, cloud asset bucket, paid API, or card-required storage service is part of the design.
+
+## Run the studio
+
+After GitHub Pages is enabled, open the Pages URL in Chrome on your Mac and choose **Connect local folder**. Create or select a folder such as `~/Documents/Bengali Documentary Factory`.
+
+The app creates this structure inside the selected folder:
+
+```
+Bengali Documentary Factory/
+  projects/
+  exports/
+```
+
+Project assets stay on your Mac. The repository must never contain scripts, narration, footage, generated images, credentials, or private research.
+
+## Local browser support
+
+The local-folder workflow requires a Chromium-based desktop browser with File System Access API support. Safari and Firefox do not currently provide the same folder read/write workflow; use Chrome on macOS for the intended experience.
+
+## Cost policy
+
+The application itself is static and can be hosted on GitHub Pages for free on a public repository. Colab Free has dynamic usage limits and hardware availability. We will design workflows to save outputs to your Mac promptly and never rely on a continuously running free notebook.
+
+## Current status
+
+The first foundation release provides:
+- Local Mac folder connection
+- Project creation and listing
+- A structured local project directory
+- A clean production dashboard shell
+
+See `docs/ARCHITECTURE.md` for the system design.
