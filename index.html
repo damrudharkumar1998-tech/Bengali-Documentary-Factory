@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101310">
+  <meta name="description" content="A local-first production studio for Bengali documentaries.">
+  <title>Bengali Documentary Factory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Bengali Documentary Factory home">
+        <span class="brand-mark">B<span>F</span></span>
+        <span class="brand-copy"><strong>Documentary</strong><small>FACTORY</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-item" data-view="projects"><span class="nav-icon">▤</span> Projects</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-card">
+          <div class="storage-icon">⌂</div>
+          <div class="storage-copy"><strong>Local storage</strong><span id="storage-status">Not connected</span></div>
+          <span class="status-dot" id="storage-dot"></span>
+        </div>
+        <button class="nav-item settings-link" data-view="settings"><span class="nav-icon">⚙</span> Settings</button>
+        <div class="sidebar-foot">PRIVATE BY DESIGN <span>·</span> STORED ON YOUR MAC</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><i>/</i><strong id="breadcrumb-current">Overview</strong></div>
+        <div class="topbar-right"><span class="local-pill"><span></span> LOCAL-FIRST WORKSPACE</span><div class="avatar">DF</div></div>
+      </header>
+
+      <section class="view active-view" id="overview-view">
+        <div class="welcome-row">
+          <div><div class="eyebrow">YOUR CREATIVE WORKSPACE</div><h1>Make stories <em>matter.</em></h1><p class="page-intro">A focused space to research, write, produce and finish powerful Bengali documentaries.</p></div>
+          <button class="button button-primary" id="new-project-top"><span>＋</span> New project</button>
+        </div>
+
+        <section class="connect-banner" id="connect-banner">
+          <div class="connect-symbol">⌂</div>
+          <div class="connect-text"><strong>Your work belongs on your Mac.</strong><span>Connect a local folder to create projects and keep every script, voiceover and export on your device.</span></div>
+          <button class="button button-light" id="connect-folder">Connect local folder <span>↗</span></button>
+        </section>
+
+        <div class="section-heading"><div><div class="eyebrow">AT A GLANCE</div><h2>Your workspace</h2></div><span class="muted" id="project-count">0 projects</span></div>
+        <div class="stat-grid">
+          <article class="stat-card"><span class="stat-label">TOTAL PROJECTS</span><strong id="stat-projects">0</strong><span class="stat-note">In your local workspace</span></article>
+          <article class="stat-card"><span class="stat-label">IN PRODUCTION</span><strong id="stat-active">0</strong><span class="stat-note">Stories in progress</span></article>
+          <article class="stat-card"><span class="stat-label">COMPLETED</span><strong id="stat-completed">0</strong><span class="stat-note">Ready for the audience</span></article>
+        </div>
+
+        <div class="section-heading projects-heading"><div><div class="eyebrow">THE STORY ROOM</div><h2>Recent projects</h2></div><button class="text-button" data-view="projects">View all projects <span>→</span></button></div>
+        <div id="project-list" class="project-grid"><div class="empty-state"><div class="empty-art">✳</div><h3>Your next great story starts here.</h3><p>Connect your Mac folder, then create your first documentary project.</p><button class="button button-outline" id="empty-create">Create your first project <span>→</span></button></div></div>
+      </section>
+
+      <section class="view" id="projects-view">
+        <div class="page-header"><div><div class="eyebrow">THE STORY ROOM</div><h1>All projects</h1><p class="page-intro">Every documentary, organised in one place.</p></div><button class="button button-primary" id="new-project-list">＋ New project</button></div>
+        <div id="all-project-list" class="project-grid"><div class="empty-state compact"><h3>No projects yet</h3><p>Connect your local folder to get started.</p></div></div>
+      </section>
+
+      <section class="view" id="settings-view">
+        <div class="page-header"><div><div class="eyebrow">PREFERENCES</div><h1>Settings</h1><p class="page-intro">Your storage, privacy and workspace preferences.</p></div></div>
+        <div class="settings-panel"><div class="settings-row"><div><strong>Local project folder</strong><p id="settings-folder">No folder connected</p></div><button class="button button-outline" id="settings-connect">Choose folder</button></div><div class="settings-row"><div><strong>Storage policy</strong><p>Project files remain in the folder you choose. Nothing is uploaded automatically.</p></div><span class="policy-tag">LOCAL ONLY</span></div><div class="settings-row"><div><strong>Compute</strong><p>Optional Google Colab notebooks will handle supported AI workloads. Sessions and free-tier access are not guaranteed.</p></div><span class="policy-tag">OPTIONAL</span></div></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="project-dialog" class="modal">
+    <form id="project-form" method="dialog">
+      <div class="modal-top"><div><div class="eyebrow">A NEW STORY BEGINS</div><h2>Create a project</h2></div><button type="button" class="close-button" id="close-dialog" aria-label="Close">×</button></div>
+      <label for="project-title">Documentary title</label><input id="project-title" name="title" maxlength="90" placeholder="e.g. The Lost Kingdom of Bengal" required>
+      <label for="project-description">A short description <span class="optional">OPTIONAL</span></label><textarea id="project-description" name="description" rows="3" maxlength="280" placeholder="What is this story about?"></textarea>
+      <div class="modal-actions"><button type="button" class="button button-outline" id="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Create project <span>→</span></button></div>
+      <p class="form-error" id="form-error" role="alert"></p>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
