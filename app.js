@@ -4,6 +4,12 @@ const STORE_NAME = "handles";
 const FOLDERS = ["research", "script", "narration", "visuals", "scenes", "subtitles", "exports"];
 let rootHandle = null;
 let projects = [];
+let activeProject = null;
+let activeDocument = "research";
+const DOCUMENTS = {
+  research: { folder: "research", file: "research.md", eyebrow: "RESEARCH", title: "Research brief", hint: "Collect facts, sources, key dates and unanswered questions for this story.", starter: "# Research brief\\n\\n## Central question\\n\\n## Key facts and timeline\\n\\n## Sources\\n\\n## Open questions\\n" },
+  script: { folder: "script", file: "script.md", eyebrow: "SCRIPT", title: "Documentary script", hint: "Build the narrative, scene by scene. Keep claims grounded in your research.", starter: "# Documentary script\\n\\n## Opening hook\\n\\n## Act 1 — Context\\n\\n## Act 2 — Conflict\\n\\n## Act 3 — Resolution\\n\\n## Closing\\n" }
+};
 
 const $ = (id) => document.getElementById(id);
 const toast = (message) => {
@@ -113,8 +119,9 @@ function renderProjects(targetId, limit = Infinity) {
   }
   target.innerHTML = items.map(project => {
     const date = new Date(project.updatedAt || project.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-    return '<article class="project-card"><div class="project-card-top"><span class="project-icon">✳</span><span class="project-status">' + escapeHtml(project.status || "In production") + '</span></div><h3>' + escapeHtml(project.title) + '</h3><p>' + escapeHtml(project.description || "No description added yet.") + '</p><div class="project-card-foot"><span>Created ' + date + '</span><span>PROJECT ↗</span></div></article>';
+    return '<article class="project-card"><div class="project-card-top"><span class="project-icon">✳</span><span class="project-status">' + escapeHtml(project.status || "In production") + '</span></div><h3>' + escapeHtml(project.title) + '</h3><p>' + escapeHtml(project.description || "No description added yet.") + '</p><div class="project-card-foot"><span>Updated ' + date + '</span><button class="project-open" data-open-project="' + escapeHtml(project.slug) + '">Open project →</button></div></article>';
   }).join("");
+  target.querySelectorAll("[data-open-project]").forEach(button => button.addEventListener("click", () => openProject(button.dataset.openProject)));
 }
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
@@ -139,12 +146,95 @@ function openProjectDialog() {
   $("project-dialog").showModal();
   $("project-title").focus();
 }
-function setView(view) {
+
+async function openProject(slug) {
+  if (!rootHandle || !(await ensurePermission(rootHandle, false))) {
+    toast("Reconnect your Mac folder to open this project.");
+    return;
+  }
+  try {
+    const projectsDir = await rootHandle.getDirectoryHandle("projects");
+    const projectDir = await projectsDir.getDirectoryHandle(slug);
+    const projectFile = await projectDir.getFileHandle("project.json");
+    activeProject = { ...JSON.parse(await (await projectFile.getFile()).text()), slug };
+    $("workspace-title").textContent = activeProject.title;
+    $("workspace-description").textContent = activeProject.description || "Your documentary workspace.";
+    await loadDocument("research");
+    setView("project");
+  } catch (error) {
+    toast("Could not open this project. Refresh the workspace and try again.");
+  }
+}
+async function loadDocument(key) {
+  activeDocument = key;
+  const config = DOCUMENTS[key];
+  $("document-editor").value = "";
+  $("document-eyebrow").textContent = config.eyebrow;
+  $("document-heading").textContent = config.title;
+  $("document-hint").textContent = config.hint;
+  $("document-path").textContent = config.folder + "/" + config.file;
+  document.querySelectorAll("[data-document]").forEach(button => {
+    const selected = button.dataset.document === key;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-selected", String(selected));
+  });
+  $("document-status").textContent = "Loading…";
+  try {
+    const projectDir = await (await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
+    const folder = await projectDir.getDirectoryHandle(config.folder);
+    try {
+      const file = await folder.getFileHandle(config.file);
+      $("document-editor").value = await (await file.getFile()).text();
+    } catch (error) {
+      if (error.name !== "NotFoundError") throw error;
+      $("document-editor").value = config.starter;
+    }
+    $("document-status").textContent = "Saved on your Mac";
+  } catch (error) {
+    $("document-status").textContent = "Could not load document";
+    toast("Could not read this document.");
+  }
+}
+async function saveDocument() {
+  if (!activeProject || !rootHandle) return;
+  const button = $("save-document");
+  button.disabled = true;
+  $("document-status").textContent = "Saving…";
+  try {
+    if (!(await ensurePermission(rootHandle))) throw new Error("Folder permission was not granted.");
+    const config = DOCUMENTS[activeDocument];
+    const projectDir = await (await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
+    const folder = await projectDir.getDirectoryHandle(config.folder, { create: true });
+    const file = await folder.getFileHandle(config.file, { create: true });
+    const writable = await file.createWritable();
+    await writable.write($("document-editor").value);
+    await writable.close();
+    const projectFile = await projectDir.getFileHandle("project.json");
+    const projectData = JSON.parse(await (await projectFile.getFile()).text());
+    projectData.updatedAt = new Date().toISOString();
+    const metaWriter = await projectFile.createWritable();
+    await metaWriter.write(JSON.stringify(projectData, null, 2));
+    await metaWriter.close();
+    $("document-status").textContent = "Saved on your Mac";
+    toast("Changes saved to your Mac.");
+    await refresh();
+  } catch (error) {
+    $("document-status").textContent = "Save failed";
+    toast(error.message || "Could not save this document.");
+  } finally {
+    button.disabled = false;
+  }
+}
+\nfunction setView(view) {
   document.querySelectorAll(".view").forEach(node => node.classList.toggle("active-view", node.id === view + "-view"));
   document.querySelectorAll(".nav-item[data-view]").forEach(node => node.classList.toggle("active", node.dataset.view === view));
-  $("breadcrumb-current").textContent = view.charAt(0).toUpperCase() + view.slice(1);
+  $("breadcrumb-current").textContent = view === "project" ? "Project" : view.charAt(0).toUpperCase() + view.slice(1);
 }
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+$("back-to-projects").addEventListener("click", () => setView("projects"));
+document.querySelectorAll("[data-document]").forEach(button => button.addEventListener("click", () => loadDocument(button.dataset.document)));
+$("save-document").addEventListener("click", saveDocument);
+$("document-editor").addEventListener("input", () => { $("document-status").textContent = "Unsaved changes"; });
 ["connect-folder","settings-connect"].forEach(id => $(id).addEventListener("click", connectFolder));
 ["new-project-top","new-project-list","empty-create"].forEach(id => $(id).addEventListener("click", openProjectDialog));
 ["close-dialog","cancel-dialog"].forEach(id => $(id).addEventListener("click", () => $("project-dialog").close()));
@@ -167,12 +257,9 @@ $("project-form").addEventListener("submit", async event => {
   }
   try {
     const saved = await loadHandle();
-    if (saved && await ensurePermission(saved, false)) {
-      rootHandle = saved;
-      await refresh();
-    } else {
-      await refresh();
-    }
+    // Do not trigger a permission prompt during page load; browsers require a user gesture.
+    if (saved && await saved.queryPermission({ mode: "readwrite" }) === "granted") rootHandle = saved;
+    await refresh();
   } catch (error) {
     console.warn("Local workspace needs reconnection", error);
     await refresh();
