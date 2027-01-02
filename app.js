@@ -8,6 +8,8 @@ let activeProject = null;
 let activeDocument = "story";
 let researchSources = [];
 let evidenceRecords = [];
+let researchQuestions = [];
+let timelineEvents = [];
 const DOCUMENTS = {
   story: { folder: "story", file: "story-brief.md", eyebrow: "STORY DEVELOPMENT", title: "Story brief", hint: "Define the documentary promise before investing in deep research or scripting.", starter: "# Story brief\n\n## Working title\n\n## One-sentence premise\n\n## Why this story, why now?\n\n## Audience\n\n## Central question\n\n## Point of view and narrative angle\n\n## Main characters, communities or institutions\n\n## What the audience should understand or feel\n\n## Scope and boundaries\n\n## Open questions and assumptions\n\n## Greenlight decision\n- What must be true for this story to be worth producing?\n" },
   research: { folder: "research", file: "research.md", eyebrow: "RESEARCH", title: "Research brief", hint: "Collect facts, sources, key dates and unanswered questions for this story.", starter: "# Research brief\n\n## Central question\n\n## Key facts and timeline\n\n## Sources\n\n## Open questions\n" },
@@ -165,6 +167,7 @@ async function openProject(slug) {
     await loadDocument("story");
     await loadSources();
     await loadEvidence();
+    await loadResearchBoard();
     setView("project");
   } catch (error) {
     toast("Could not open this project. Refresh the workspace and try again.");
@@ -186,6 +189,8 @@ async function loadDocument(key) {
   $("document-status").textContent = "Loading…";
   $("sources-panel").hidden = key !== "research";
   $("evidence-panel").hidden = key !== "research";
+  $("questions-panel").hidden = key !== "research";
+  $("timeline-panel").hidden = key !== "research";
   try {
     const projectDir = await (await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
     const folder = await projectDir.getDirectoryHandle(config.folder);
@@ -214,6 +219,17 @@ function renderEvidence(){const list=$("evidence-list");$("evidence-count").text
 async function persistEvidence(){const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});const file=await folder.getFileHandle("evidence.json",{create:true});const w=await file.createWritable();await w.write(JSON.stringify(evidenceRecords,null,2));await w.close()}
 async function addEvidence(event){event.preventDefault();$("evidence-error").textContent="";const claim=$("evidence-claim").value.trim(),sourceId=$("evidence-source").value,status=$("evidence-status").value,notes=$("evidence-notes").value.trim();if(!claim||!sourceId){$("evidence-error").textContent="Add a claim and choose the source that supports or challenges it.";return}const button=$("evidence-form").querySelector('button[type="submit"]');button.disabled=true;try{evidenceRecords.push({id:crypto.randomUUID(),claim,sourceId,status,notes,createdAt:new Date().toISOString()});await persistEvidence();$("evidence-form").reset();renderEvidence();toast("Evidence record saved on your Mac.");await refresh()}catch(e){evidenceRecords.pop();$("evidence-error").textContent=e.message||"Could not save this claim."}finally{button.disabled=false}}
 async function deleteEvidence(index){if(!Number.isInteger(index)||index<0||index>=evidenceRecords.length)return;const removed=evidenceRecords.splice(index,1)[0];try{await persistEvidence();renderEvidence();toast("Claim removed.");await refresh()}catch(e){evidenceRecords.splice(index,0,removed);renderEvidence();toast("Could not remove this claim.")}}
+
+
+async function readResearchJson(filename){const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});try{const file=await folder.getFileHandle(filename);const parsed=JSON.parse(await(await file.getFile()).text());return Array.isArray(parsed)?parsed:[]}catch(e){if(e.name==="NotFoundError")return [];throw e}}
+async function writeResearchJson(filename,data){const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});const file=await folder.getFileHandle(filename,{create:true});const w=await file.createWritable();await w.write(JSON.stringify(data,null,2));await w.close();const mf=await dir.getFileHandle("project.json");const meta=JSON.parse(await(await mf.getFile()).text());meta.updatedAt=new Date().toISOString();const mw=await mf.createWritable();await mw.write(JSON.stringify(meta,null,2));await mw.close()}
+async function loadResearchBoard(){try{researchQuestions=await readResearchJson("questions.json");timelineEvents=await readResearchJson("timeline.json");renderResearchQuestions();renderTimeline()}catch(e){$("question-list").innerHTML='<div class="source-empty">Could not load research planning data.</div>';$("timeline-list").innerHTML='<div class="source-empty">Could not load timeline data.</div>'}}
+function renderResearchQuestions(){const list=$("question-list");$("question-count").textContent=researchQuestions.length+(researchQuestions.length===1?" question":" questions");if(!researchQuestions.length){list.innerHTML='<div class="source-empty">No research questions yet. Start with the most important unknown.</div>';return}list.innerHTML=researchQuestions.map((q,i)=>'<article class="research-row"><div class="research-row-main"><span class="research-priority">'+escapeHtml(q.priority||"Important")+'</span><p>'+escapeHtml(q.question)+'</p>'+(q.notes?'<small>'+escapeHtml(q.notes)+'</small>':'')+'</div><button class="source-delete" type="button" data-delete-question="'+i+'" aria-label="Delete research question">Delete</button></article>').join("");list.querySelectorAll("[data-delete-question]").forEach(b=>b.addEventListener("click",()=>deleteResearchQuestion(Number(b.dataset.deleteQuestion))))}
+async function addResearchQuestion(event){event.preventDefault();$("question-error").textContent="";const question=$("question-text").value.trim(),priority=$("question-priority").value,notes=$("question-notes").value.trim();if(!question)return;const button=$("question-form").querySelector('button[type="submit"]');button.disabled=true;try{researchQuestions.push({id:crypto.randomUUID(),question,priority,notes,createdAt:new Date().toISOString()});await writeResearchJson("questions.json",researchQuestions);$("question-form").reset();renderResearchQuestions();toast("Research question saved on your Mac.");await refresh()}catch(e){researchQuestions.pop();$("question-error").textContent=e.message||"Could not save question."}finally{button.disabled=false}}
+async function deleteResearchQuestion(i){if(!Number.isInteger(i)||i<0||i>=researchQuestions.length)return;const removed=researchQuestions.splice(i,1)[0];try{await writeResearchJson("questions.json",researchQuestions);renderResearchQuestions();toast("Question removed.");await refresh()}catch(e){researchQuestions.splice(i,0,removed);renderResearchQuestions();toast("Could not remove question.")}}
+function renderTimeline(){const list=$("timeline-list");$("timeline-count").textContent=timelineEvents.length+(timelineEvents.length===1?" event":" events");const sorted=[...timelineEvents].sort((a,b)=>(a.date||"").localeCompare(b.date||""));if(!sorted.length){list.innerHTML='<div class="source-empty">No events recorded. Add dated events as evidence emerges.</div>';return}list.innerHTML=sorted.map(e=>'<article class="research-row timeline-row"><time>'+escapeHtml(e.date||"Date unknown")+'</time><div class="research-row-main"><p>'+escapeHtml(e.title)+'</p>'+(e.notes?'<small>'+escapeHtml(e.notes)+'</small>':'')+'</div><button class="source-delete" type="button" data-delete-event="'+escapeHtml(e.id)+'" aria-label="Delete timeline event">Delete</button></article>').join("");list.querySelectorAll("[data-delete-event]").forEach(b=>b.addEventListener("click",()=>deleteTimelineEvent(b.dataset.deleteEvent)))}
+async function addTimelineEvent(event){event.preventDefault();$("timeline-error").textContent="";const title=$("timeline-title").value.trim(),date=$("timeline-date").value,notes=$("timeline-notes").value.trim();if(!title||!date)return;const button=$("timeline-form").querySelector('button[type="submit"]');button.disabled=true;try{timelineEvents.push({id:crypto.randomUUID(),title,date,notes,createdAt:new Date().toISOString()});await writeResearchJson("timeline.json",timelineEvents);$("timeline-form").reset();renderTimeline();toast("Timeline event saved on your Mac.");await refresh()}catch(e){timelineEvents.pop();$("timeline-error").textContent=e.message||"Could not save event."}finally{button.disabled=false}}
+async function deleteTimelineEvent(id){const i=timelineEvents.findIndex(e=>e.id===id);if(i<0)return;const removed=timelineEvents.splice(i,1)[0];try{await writeResearchJson("timeline.json",timelineEvents);renderTimeline();toast("Timeline event removed.");await refresh()}catch(e){timelineEvents.splice(i,0,removed);renderTimeline();toast("Could not remove event.")}}
 
 async function saveDocument() {
   if (!activeProject || !rootHandle) return;
@@ -257,6 +273,8 @@ document.querySelectorAll("[data-document]").forEach(button => button.addEventLi
 $("save-document").addEventListener("click", saveDocument);
 $("source-form").addEventListener("submit", addSource);
 $("evidence-form").addEventListener("submit", addEvidence);
+$("question-form").addEventListener("submit", addResearchQuestion);
+$("timeline-form").addEventListener("submit", addTimelineEvent);
 $("document-editor").addEventListener("input", () => { $("document-status").textContent = "Unsaved changes"; });
 ["connect-folder","settings-connect"].forEach(id => $(id).addEventListener("click", connectFolder));
 ["new-project-top","new-project-list","empty-create"].forEach(id => $(id).addEventListener("click", openProjectDialog));
