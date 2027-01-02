@@ -11,6 +11,7 @@ let evidenceRecords = [];
 let researchQuestions = [];
 let timelineEvents = [];
 let productionScenes = [];
+let sceneDrafts = [];
 let editingSceneId = null;
 const DOCUMENTS = {
   story: { folder: "story", file: "story-brief.md", eyebrow: "STORY DEVELOPMENT", title: "Story brief", hint: "Define the documentary promise before investing in deep research or scripting.", starter: "# Story brief\n\n## Working title\n\n## One-sentence premise\n\n## Why this story, why now?\n\n## Audience\n\n## Central question\n\n## Point of view and narrative angle\n\n## Main characters, communities or institutions\n\n## What the audience should understand or feel\n\n## Scope and boundaries\n\n## Open questions and assumptions\n\n## Greenlight decision\n- What must be true for this story to be worth producing?\n" },
@@ -259,6 +260,36 @@ function insertResearchClaim(id){
 }
 
 
+function splitScriptIntoSceneUnits(script){
+  const lines=String(script||"").replace(/\r/g,"").split("\n");
+  const units=[];let heading="",buffer=[];
+  const flush=()=>{const narration=buffer.join("\n").trim();if(narration)units.push({heading,narration});buffer=[];};
+  for(const raw of lines){const line=raw.trim();if(!line) {if(buffer.length)flush();continue;}
+    if(/^#{1,3}\s+/.test(line)){flush();heading=line.replace(/^#{1,3}\s+/,"").trim();continue;}
+    if(/^[-*]\s+/.test(line)){buffer.push(line.replace(/^[-*]\s+/,""));continue;}
+    buffer.push(line);
+  }flush();return units;
+}
+function sceneTitleFrom(unit,index){
+  if(unit.heading)return unit.heading.slice(0,90);
+  const first=unit.narration.split(/[.!?।\n]/).map(x=>x.trim()).find(Boolean)||"নতুন দৃশ্য";
+  return first.length>58?first.slice(0,55).trim()+"…":first;
+}
+function proposeScenesFromScript(){
+  if(activeDocument!=="script"){toast("Open the documentary script first.");return;}
+  const script=$("document-editor").value.trim();
+  if(!script){toast("Write or load your script before generating scenes.");return;}
+  const units=splitScriptIntoSceneUnits(script).filter(unit=>unit.narration.length>35);
+  if(!units.length){$("scene-error").textContent="Add script paragraphs (or Markdown sections) with narration first.";return;}
+  // Keep narration byte-for-byte as extracted; this is a transparent structural draft, not an AI rewrite.
+  sceneDrafts=units.map((unit,index)=>({id:crypto.randomUUID(),order:index+1,title:sceneTitleFrom(unit,index+1),duration:Math.max(8,Math.round(unit.narration.split(/\s+/).length/2.4)),narration:unit.narration,visual:"Visual direction to be developed: identify the people, place, archival material, objects or establishing shots that can support this narration.",status:"Planned",source:"script-structure-draft"}));
+  const replace=productionScenes.length&& !confirm("Existing saved scenes will be kept. Add these "+sceneDrafts.length+" proposed scenes after them?");
+  if(replace){sceneDrafts=[];return;}
+  const start=productionScenes.length;
+  sceneDrafts.forEach((scene,index)=>scene.order=start+index+1);
+  productionScenes.push(...sceneDrafts);sceneDrafts=[];
+  persistProductionScenes().then(()=>{renderProductionScenes();toast("Scene draft created from the script. Review and edit each scene.");refresh();}).catch(error=>{productionScenes=productionScenes.slice(0,start);$("scene-error").textContent=error.message||"Could not save the scene draft.";renderProductionScenes();});
+}
 async function loadProductionScenes(){
   productionScenes=[];
   try{
