@@ -39,6 +39,9 @@ The first foundation release provides:
 - Local Mac folder connection
 - Project creation and listing
 - A structured local project directory
+- A story development brief with premise, audience, narrative angle, scope and greenlight criteria
+- Research brief and documentary script editors
+- Project-level research source library and evidence register
 - A clean production dashboard shell
 
 See `docs/ARCHITECTURE.md` for the system design.
