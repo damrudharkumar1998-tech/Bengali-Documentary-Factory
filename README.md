@@ -43,7 +43,7 @@ The first foundation release provides:
 - Research brief and documentary script editors
 - Research source metadata: primary / secondary / tertiary classification, source format, author or publisher, publication date and editorial notes
 - Project-level research source library and evidence register with multiple source relationships per claim (supports / contradicts / context), backward-compatible legacy records, and manual editorial assessment
-- Research question register with priority and investigation notes
+- Research quality review signals for claims without supporting sources, contradictory evidence, unassessed claims, incomplete source metadata, and open critical research questions (editorial workflow checks only)\n- Research question register with priority and investigation notes
 - Chronological documentary timeline with locally saved dated events
 - A clean production dashboard shell
 
