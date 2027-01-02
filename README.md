@@ -42,7 +42,7 @@ The first foundation release provides:
 - A story development brief with premise, audience, narrative angle, scope and greenlight criteria
 - Research brief and documentary script editors
 - Research source metadata: primary / secondary / tertiary classification, source format, author or publisher, publication date and editorial notes
-- Project-level research source library and evidence register
+- Project-level research source library and evidence register with multiple source relationships per claim (supports / contradicts / context), backward-compatible legacy records, and manual editorial assessment
 - Research question register with priority and investigation notes
 - Chronological documentary timeline with locally saved dated events
 - A clean production dashboard shell
