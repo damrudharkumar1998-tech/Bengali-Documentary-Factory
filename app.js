@@ -7,6 +7,7 @@ let projects = [];
 let activeProject = null;
 let activeDocument = "research";
 let researchSources = [];
+let evidenceRecords = [];
 const DOCUMENTS = {
   research: { folder: "research", file: "research.md", eyebrow: "RESEARCH", title: "Research brief", hint: "Collect facts, sources, key dates and unanswered questions for this story.", starter: "# Research brief\\n\\n## Central question\\n\\n## Key facts and timeline\\n\\n## Sources\\n\\n## Open questions\\n" },
   script: { folder: "script", file: "script.md", eyebrow: "SCRIPT", title: "Documentary script", hint: "Build the narrative, scene by scene. Keep claims grounded in your research.", starter: "# Documentary script\\n\\n## Opening hook\\n\\n## Act 1 — Context\\n\\n## Act 2 — Conflict\\n\\n## Act 3 — Resolution\\n\\n## Closing\\n" }
@@ -162,6 +163,7 @@ async function openProject(slug) {
     $("workspace-description").textContent = activeProject.description || "Your documentary workspace.";
     await loadDocument("research");
     await loadSources();
+    await loadEvidence();
     setView("project");
   } catch (error) {
     toast("Could not open this project. Refresh the workspace and try again.");
@@ -182,6 +184,7 @@ async function loadDocument(key) {
   });
   $("document-status").textContent = "Loading…";
   $("sources-panel").hidden = key !== "research";
+  $("evidence-panel").hidden = key !== "research";
   try {
     const projectDir = await (await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
     const folder = await projectDir.getDirectoryHandle(config.folder);
@@ -203,6 +206,13 @@ function renderSources(){$("source-count").textContent=researchSources.length+(r
 async function persistSources(){const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});const file=await folder.getFileHandle("sources.json",{create:true});const w=await file.createWritable();await w.write(JSON.stringify(researchSources,null,2));await w.close();const mf=await dir.getFileHandle("project.json");const meta=JSON.parse(await(await mf.getFile()).text());meta.updatedAt=new Date().toISOString();const mw=await mf.createWritable();await mw.write(JSON.stringify(meta,null,2));await mw.close()}
 async function addSource(event){event.preventDefault();$("source-error").textContent="";const title=$("source-title").value.trim(),raw=$("source-url").value.trim(),notes=$("source-notes").value.trim();let url;try{url=new URL(raw)}catch(e){$("source-error").textContent="Enter a valid http or https URL.";return}if(!["http:","https:"].includes(url.protocol)){$("source-error").textContent="Only http and https links are supported.";return}if(!title)return;const button=$("source-form").querySelector('button[type="submit"]');button.disabled=true;try{researchSources.push({id:crypto.randomUUID(),title,url:url.href,notes,addedAt:new Date().toISOString()});await persistSources();$("source-form").reset();renderSources();toast("Research source saved on your Mac.");await refresh()}catch(e){researchSources.pop();$("source-error").textContent=e.message||"Could not save this source."}finally{button.disabled=false}}
 async function deleteSource(index){if(!Number.isInteger(index)||index<0||index>=researchSources.length)return;const removed=researchSources.splice(index,1)[0];try{await persistSources();renderSources();toast("Source removed.");await refresh()}catch(e){researchSources.splice(index,0,removed);renderSources();toast("Could not remove this source.")}}
+
+
+async function loadEvidence(){evidenceRecords=[];$("evidence-list").innerHTML='<div class="source-empty">Loading evidence…</div>';try{const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});try{const file=await folder.getFileHandle("evidence.json");const parsed=JSON.parse(await(await file.getFile()).text());evidenceRecords=Array.isArray(parsed)?parsed:[]}catch(e){if(e.name!=="NotFoundError")throw e}renderEvidence()}catch(e){$("evidence-list").innerHTML='<div class="source-empty">Could not load the evidence register.</div>'}}
+function renderEvidence(){const list=$("evidence-list");$("evidence-count").textContent=evidenceRecords.length+(evidenceRecords.length===1?" claim":" claims");const sourceOptions=researchSources.map(s=>'<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.title)+'</option>').join("");$("evidence-source").innerHTML='<option value="">Choose a saved source…</option>'+sourceOptions;if(!evidenceRecords.length){list.innerHTML='<div class="source-empty">No claims recorded yet. Add a factual claim and connect it to a source.</div>';return}list.innerHTML=evidenceRecords.map((e,i)=>{const source=researchSources.find(s=>s.id===e.sourceId);const status=e.status||"needs-review";const label=status==="supported"?"Source supports claim":status==="contradicted"?"Conflicting evidence":"Needs corroboration";return '<article class="evidence-item"><div class="evidence-main"><div class="evidence-meta"><span class="evidence-status '+escapeHtml(status)+'">'+label+'</span><span>'+(source?escapeHtml(source.title):"Source unavailable")+'</span></div><p class="evidence-claim">'+escapeHtml(e.claim)+'</p>'+(e.notes?'<p class="evidence-notes">'+escapeHtml(e.notes)+'</p>':'')+'</div><button class="source-delete" type="button" data-delete-evidence="'+i+'" aria-label="Delete claim">Delete</button></article>'}).join("");list.querySelectorAll("[data-delete-evidence]").forEach(b=>b.addEventListener("click",()=>deleteEvidence(Number(b.dataset.deleteEvidence))))}
+async function persistEvidence(){const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});const file=await folder.getFileHandle("evidence.json",{create:true});const w=await file.createWritable();await w.write(JSON.stringify(evidenceRecords,null,2));await w.close()}
+async function addEvidence(event){event.preventDefault();$("evidence-error").textContent="";const claim=$("evidence-claim").value.trim(),sourceId=$("evidence-source").value,status=$("evidence-status").value,notes=$("evidence-notes").value.trim();if(!claim||!sourceId){$("evidence-error").textContent="Add a claim and choose the source that supports or challenges it.";return}const button=$("evidence-form").querySelector('button[type="submit"]');button.disabled=true;try{evidenceRecords.push({id:crypto.randomUUID(),claim,sourceId,status,notes,createdAt:new Date().toISOString()});await persistEvidence();$("evidence-form").reset();renderEvidence();toast("Evidence record saved on your Mac.");await refresh()}catch(e){evidenceRecords.pop();$("evidence-error").textContent=e.message||"Could not save this claim."}finally{button.disabled=false}}
+async function deleteEvidence(index){if(!Number.isInteger(index)||index<0||index>=evidenceRecords.length)return;const removed=evidenceRecords.splice(index,1)[0];try{await persistEvidence();renderEvidence();toast("Claim removed.");await refresh()}catch(e){evidenceRecords.splice(index,0,removed);renderEvidence();toast("Could not remove this claim.")}}
 
 async function saveDocument() {
   if (!activeProject || !rootHandle) return;
@@ -244,6 +254,7 @@ $("back-to-projects").addEventListener("click", () => setView("projects"));
 document.querySelectorAll("[data-document]").forEach(button => button.addEventListener("click", () => loadDocument(button.dataset.document)));
 $("save-document").addEventListener("click", saveDocument);
 $("source-form").addEventListener("submit", addSource);
+$("evidence-form").addEventListener("submit", addEvidence);
 $("document-editor").addEventListener("input", () => { $("document-status").textContent = "Unsaved changes"; });
 ["connect-folder","settings-connect"].forEach(id => $(id).addEventListener("click", connectFolder));
 ["new-project-top","new-project-list","empty-create"].forEach(id => $(id).addEventListener("click", openProjectDialog));
