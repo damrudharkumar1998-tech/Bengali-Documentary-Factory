@@ -42,6 +42,8 @@ The first foundation release provides:
 - A story development brief with premise, audience, narrative angle, scope and greenlight criteria
 - Research brief and documentary script editors
 - Project-level research source library and evidence register
+- Research question register with priority and investigation notes
+- Chronological documentary timeline with locally saved dated events
 - A clean production dashboard shell
 
 See `docs/ARCHITECTURE.md` for the system design.
