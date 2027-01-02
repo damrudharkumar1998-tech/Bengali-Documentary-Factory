@@ -45,6 +45,7 @@ The first foundation release provides:
 - Project-level research source library and evidence register with multiple source relationships per claim (supports / contradicts / context), backward-compatible legacy records, and manual editorial assessment
 - Research quality review signals for claims without supporting sources, contradictory evidence, unassessed claims, incomplete source metadata, and open critical research questions (editorial workflow checks only)\n- Research question register with priority and investigation notes
 - Chronological documentary timeline with locally saved dated events
+- A scene builder for production planning, with per-scene duration, Bengali narration, visual direction and editorial status; scene plans are saved locally in `scenes/scenes.json`.
 - A clean production dashboard shell
 
 See `docs/ARCHITECTURE.md` for the system design.
