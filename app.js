@@ -10,6 +10,8 @@ let researchSources = [];
 let evidenceRecords = [];
 let researchQuestions = [];
 let timelineEvents = [];
+let productionScenes = [];
+let editingSceneId = null;
 const DOCUMENTS = {
   story: { folder: "story", file: "story-brief.md", eyebrow: "STORY DEVELOPMENT", title: "Story brief", hint: "Define the documentary promise before investing in deep research or scripting.", starter: "# Story brief\n\n## Working title\n\n## One-sentence premise\n\n## Why this story, why now?\n\n## Audience\n\n## Central question\n\n## Point of view and narrative angle\n\n## Main characters, communities or institutions\n\n## What the audience should understand or feel\n\n## Scope and boundaries\n\n## Open questions and assumptions\n\n## Greenlight decision\n- What must be true for this story to be worth producing?\n" },
   research: { folder: "research", file: "research.md", eyebrow: "RESEARCH", title: "Research brief", hint: "Collect facts, sources, key dates and unanswered questions for this story.", starter: "# Research brief\n\n## Central question\n\n## Key facts and timeline\n\n## Sources\n\n## Open questions\n" },
@@ -165,6 +167,7 @@ async function openProject(slug) {
     $("workspace-title").textContent = activeProject.title;
     $("workspace-description").textContent = activeProject.description || "Your documentary workspace.";
     await loadDocument("story");
+    await loadProductionScenes();
     await loadSources();
     await loadEvidence();
     await loadResearchBoard();
@@ -254,6 +257,70 @@ function insertResearchClaim(id){
  ed.value=current.slice(0,start)+sep+block+"\n\n"+current.slice(end);const pos=start+sep.length+block.length+2;ed.focus();ed.setSelectionRange(pos,pos);$("document-status").textContent="Unsaved changes";toast("Claim and source trail added. Save the script to keep it.");
 }
 
+
+async function loadProductionScenes(){
+  productionScenes=[];
+  try{
+    const projectDir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
+    const folder=await projectDir.getDirectoryHandle("scenes",{create:true});
+    try{const file=await folder.getFileHandle("scenes.json");const parsed=JSON.parse(await(await file.getFile()).text());productionScenes=Array.isArray(parsed)?parsed:[];}
+    catch(error){if(error.name!=="NotFoundError")throw error;}
+    renderProductionScenes();
+  }catch(error){$("scene-list").innerHTML='<div class="source-empty">Could not load the scene plan.</div>';}
+}
+async function persistProductionScenes(){
+  const projectDir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
+  const folder=await projectDir.getDirectoryHandle("scenes",{create:true});
+  const file=await folder.getFileHandle("scenes.json",{create:true});
+  const writer=await file.createWritable();await writer.write(JSON.stringify(productionScenes,null,2));await writer.close();
+  const metaFile=await projectDir.getFileHandle("project.json");
+  const meta=JSON.parse(await(await metaFile.getFile()).text());meta.updatedAt=new Date().toISOString();
+  const metaWriter=await metaFile.createWritable();await metaWriter.write(JSON.stringify(meta,null,2));await metaWriter.close();
+}
+function renderProductionScenes(){
+  const list=$("scene-list");if(!list)return;
+  $("scene-count").textContent=productionScenes.length+(productionScenes.length===1?" scene":" scenes");
+  const total=productionScenes.reduce((sum,scene)=>sum+(Number(scene.duration)||0),0);
+  $("scene-runtime").textContent=total?Math.floor(total/60)+"m "+String(total%60).padStart(2,"0")+"s planned":"Runtime not set";
+  if(!productionScenes.length){list.innerHTML='<div class="source-empty">No scenes yet. Add the opening scene from your script to start production.</div>';return;}
+  list.innerHTML=[...productionScenes].sort((a,b)=>a.order-b.order).map(scene=>'<article class="scene-card"><div class="scene-number">SCENE '+String(scene.order).padStart(2,"0")+'</div><div class="scene-main"><div class="scene-title-row"><h3>'+escapeHtml(scene.title)+'</h3><span class="scene-status">'+escapeHtml(scene.status||"Planned")+'</span></div><div class="scene-meta">'+(Number(scene.duration)||0)+' sec'+(scene.narration?' · Narration added':' · Narration pending')+'</div>'+(scene.narration?'<p><strong>Narration</strong> '+escapeHtml(scene.narration)+'</p>':'')+(scene.visual?'<p><strong>Visual direction</strong> '+escapeHtml(scene.visual)+'</p>':'')+'</div><div class="scene-actions"><button type="button" data-edit-scene="'+escapeHtml(scene.id)+'">Edit</button><button type="button" data-delete-scene="'+escapeHtml(scene.id)+'">Delete</button></div></article>').join("");
+  list.querySelectorAll("[data-edit-scene]").forEach(button=>button.addEventListener("click",()=>editProductionScene(button.dataset.editScene)));
+  list.querySelectorAll("[data-delete-scene]").forEach(button=>button.addEventListener("click",()=>deleteProductionScene(button.dataset.deleteScene)));
+}
+function editProductionScene(id){
+  const scene=productionScenes.find(item=>item.id===id);if(!scene)return;
+  editingSceneId=id;$("scene-title").value=scene.title;$("scene-duration").value=scene.duration||30;
+  $("scene-narration").value=scene.narration||"";$("scene-visual").value=scene.visual||"";
+  $("scene-status-select").value=scene.status||"Planned";$("scene-form-heading").textContent="Edit scene";
+  $("scene-submit").textContent="Save scene";$("scene-cancel").hidden=false;$("scene-title").focus();
+}
+function resetSceneForm(){
+  editingSceneId=null;$("scene-form").reset();$("scene-duration").value=30;
+  $("scene-form-heading").textContent="Add a scene";$("scene-submit").textContent="Add scene";
+  $("scene-cancel").hidden=true;
+}
+async function saveProductionScene(event){
+  event.preventDefault();$("scene-error").textContent="";
+  const title=$("scene-title").value.trim();if(!title)return;
+  const existing=editingSceneId?productionScenes.find(item=>item.id===editingSceneId):null;
+  const scene={id:editingSceneId||crypto.randomUUID(),order:existing?.order||productionScenes.length+1,title,
+    duration:Math.max(0,Number($("scene-duration").value)||0),narration:$("scene-narration").value.trim(),
+    visual:$("scene-visual").value.trim(),status:$("scene-status-select").value};
+  const previous=existing?{...existing}:null;
+  if(existing)Object.assign(existing,scene);else productionScenes.push(scene);
+  const button=$("scene-submit");button.disabled=true;
+  try{await persistProductionScenes();renderProductionScenes();resetSceneForm();toast(existing?"Scene updated.":"Scene added to production plan.");await refresh();}
+  catch(error){if(existing)Object.assign(existing,previous);else productionScenes=productionScenes.filter(item=>item.id!==scene.id);$("scene-error").textContent=error.message||"Could not save this scene.";renderProductionScenes();}
+  finally{button.disabled=false;}
+}
+async function deleteProductionScene(id){
+  const index=productionScenes.findIndex(item=>item.id===id);if(index<0)return;
+  const removed=productionScenes.splice(index,1)[0];
+  productionScenes.sort((a,b)=>a.order-b.order).forEach((scene,i)=>scene.order=i+1);
+  try{await persistProductionScenes();renderProductionScenes();toast("Scene deleted.");await refresh();}
+  catch(error){productionScenes.splice(index,0,removed);renderProductionScenes();toast("Could not delete scene.");}
+}
+
 async function saveDocument() {
   if (!activeProject || !rootHandle) return;
   const button = $("save-document");
@@ -298,6 +365,8 @@ $("source-form").addEventListener("submit", addSource);
 $("evidence-form").addEventListener("submit", addEvidence);
 $("question-form").addEventListener("submit", addResearchQuestion);
 $("timeline-form").addEventListener("submit", addTimelineEvent);
+$("scene-form").addEventListener("submit", saveProductionScene);
+$("scene-cancel").addEventListener("click", resetSceneForm);
 $("document-editor").addEventListener("input", () => { $("document-status").textContent = "Unsaved changes"; });
 ["connect-folder","settings-connect"].forEach(id => $(id).addEventListener("click", connectFolder));
 ["new-project-top","new-project-list","empty-create"].forEach(id => $(id).addEventListener("click", openProjectDialog));
