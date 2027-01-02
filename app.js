@@ -1,7 +1,7 @@
 const DB_NAME = "bdf-local-workspace";
 const DB_VERSION = 1;
 const STORE_NAME = "handles";
-const FOLDERS = ["research", "script", "narration", "visuals", "scenes", "subtitles", "exports"];
+const FOLDERS = ["story", "research", "script", "narration", "visuals", "scenes", "subtitles", "exports"];
 let rootHandle = null;
 let projects = [];
 let activeProject = null;
@@ -9,6 +9,7 @@ let activeDocument = "research";
 let researchSources = [];
 let evidenceRecords = [];
 const DOCUMENTS = {
+  story: { folder: "story", file: "story-brief.md", eyebrow: "STORY DEVELOPMENT", title: "Story brief", hint: "Define the documentary promise before investing in deep research or scripting.", starter: "# Story brief\n\n## Working title\n\n## One-sentence premise\n\n## Why this story, why now?\n\n## Audience\n\n## Central question\n\n## Point of view and narrative angle\n\n## Main characters, communities or institutions\n\n## What the audience should understand or feel\n\n## Scope and boundaries\n\n## Open questions and assumptions\n\n## Greenlight decision\n- What must be true for this story to be worth producing?\n" },
   research: { folder: "research", file: "research.md", eyebrow: "RESEARCH", title: "Research brief", hint: "Collect facts, sources, key dates and unanswered questions for this story.", starter: "# Research brief\n\n## Central question\n\n## Key facts and timeline\n\n## Sources\n\n## Open questions\n" },
   script: { folder: "script", file: "script.md", eyebrow: "SCRIPT", title: "Documentary script", hint: "Build the narrative, scene by scene. Keep claims grounded in your research.", starter: "# Documentary script\n\n## Opening hook\n\n## Act 1 — Context\n\n## Act 2 — Conflict\n\n## Act 3 — Resolution\n\n## Closing\n" }
 };
