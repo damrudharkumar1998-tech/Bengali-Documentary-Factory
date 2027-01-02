@@ -197,6 +197,7 @@ async function loadDocument(key) {
   $("timeline-panel").hidden = key !== "research";
   $("research-quality-panel").hidden = key !== "research";
   $("script-research-panel").hidden = key !== "script";
+  $("production-scenes-panel").hidden = key !== "script";
   try {
     const projectDir = await (await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
     const folder = await projectDir.getDirectoryHandle(config.folder);
