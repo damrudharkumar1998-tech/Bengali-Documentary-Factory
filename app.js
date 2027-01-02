@@ -6,6 +6,7 @@ let rootHandle = null;
 let projects = [];
 let activeProject = null;
 let activeDocument = "research";
+let researchSources = [];
 const DOCUMENTS = {
   research: { folder: "research", file: "research.md", eyebrow: "RESEARCH", title: "Research brief", hint: "Collect facts, sources, key dates and unanswered questions for this story.", starter: "# Research brief\\n\\n## Central question\\n\\n## Key facts and timeline\\n\\n## Sources\\n\\n## Open questions\\n" },
   script: { folder: "script", file: "script.md", eyebrow: "SCRIPT", title: "Documentary script", hint: "Build the narrative, scene by scene. Keep claims grounded in your research.", starter: "# Documentary script\\n\\n## Opening hook\\n\\n## Act 1 — Context\\n\\n## Act 2 — Conflict\\n\\n## Act 3 — Resolution\\n\\n## Closing\\n" }
@@ -160,6 +161,7 @@ async function openProject(slug) {
     $("workspace-title").textContent = activeProject.title;
     $("workspace-description").textContent = activeProject.description || "Your documentary workspace.";
     await loadDocument("research");
+    await loadSources();
     setView("project");
   } catch (error) {
     toast("Could not open this project. Refresh the workspace and try again.");
@@ -179,6 +181,7 @@ async function loadDocument(key) {
     button.setAttribute("aria-selected", String(selected));
   });
   $("document-status").textContent = "Loading…";
+  $("sources-panel").hidden = key !== "research";
   try {
     const projectDir = await (await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);
     const folder = await projectDir.getDirectoryHandle(config.folder);
@@ -195,6 +198,12 @@ async function loadDocument(key) {
     toast("Could not read this document.");
   }
 }
+async function loadSources(){researchSources=[];$("source-list").innerHTML='<div class="source-empty">Loading sources…</div>';try{const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});try{const file=await folder.getFileHandle("sources.json");const parsed=JSON.parse(await(await file.getFile()).text());researchSources=Array.isArray(parsed)?parsed:[]}catch(e){if(e.name!=="NotFoundError")throw e}renderSources()}catch(e){$("source-list").innerHTML='<div class="source-empty">Could not load the source library.</div>'}}
+function renderSources(){$("source-count").textContent=researchSources.length+(researchSources.length===1?" source":" sources");const list=$("source-list");if(!researchSources.length){list.innerHTML='<div class="source-empty">No sources saved yet. Add the first source above.</div>';return}list.innerHTML=researchSources.map((s,i)=>{let url="";try{const p=new URL(s.url);if(["http:","https:"].includes(p.protocol))url=p.href}catch(e){}return '<article class="source-item"><div class="source-item-main"><h3>'+escapeHtml(s.title)+'</h3>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(s.url)+' ↗</a>':'<span class="source-invalid">Invalid or unsupported URL</span>')+(s.notes?'<p>'+escapeHtml(s.notes).replace(/\\n/g,"<br>")+'</p>':'')+'</div><button class="source-delete" type="button" data-delete-source="'+i+'" aria-label="Delete '+escapeHtml(s.title)+'">Delete</button></article>'}).join("");list.querySelectorAll("[data-delete-source]").forEach(b=>b.addEventListener("click",()=>deleteSource(Number(b.dataset.deleteSource))))}
+async function persistSources(){const dir=await(await rootHandle.getDirectoryHandle("projects")).getDirectoryHandle(activeProject.slug);const folder=await dir.getDirectoryHandle("research",{create:true});const file=await folder.getFileHandle("sources.json",{create:true});const w=await file.createWritable();await w.write(JSON.stringify(researchSources,null,2));await w.close();const mf=await dir.getFileHandle("project.json");const meta=JSON.parse(await(await mf.getFile()).text());meta.updatedAt=new Date().toISOString();const mw=await mf.createWritable();await mw.write(JSON.stringify(meta,null,2));await mw.close()}
+async function addSource(event){event.preventDefault();$("source-error").textContent="";const title=$("source-title").value.trim(),raw=$("source-url").value.trim(),notes=$("source-notes").value.trim();let url;try{url=new URL(raw)}catch(e){$("source-error").textContent="Enter a valid http or https URL.";return}if(!["http:","https:"].includes(url.protocol)){$("source-error").textContent="Only http and https links are supported.";return}if(!title)return;const button=$("source-form").querySelector('button[type="submit"]');button.disabled=true;try{researchSources.push({id:crypto.randomUUID(),title,url:url.href,notes,addedAt:new Date().toISOString()});await persistSources();$("source-form").reset();renderSources();toast("Research source saved on your Mac.");await refresh()}catch(e){researchSources.pop();$("source-error").textContent=e.message||"Could not save this source."}finally{button.disabled=false}}
+async function deleteSource(index){if(!Number.isInteger(index)||index<0||index>=researchSources.length)return;const removed=researchSources.splice(index,1)[0];try{await persistSources();renderSources();toast("Source removed.");await refresh()}catch(e){researchSources.splice(index,0,removed);renderSources();toast("Could not remove this source.")}}
+
 async function saveDocument() {
   if (!activeProject || !rootHandle) return;
   const button = $("save-document");
@@ -234,6 +243,7 @@ document.querySelectorAll("[data-view]").forEach(button => button.addEventListen
 $("back-to-projects").addEventListener("click", () => setView("projects"));
 document.querySelectorAll("[data-document]").forEach(button => button.addEventListener("click", () => loadDocument(button.dataset.document)));
 $("save-document").addEventListener("click", saveDocument);
+$("source-form").addEventListener("submit", addSource);
 $("document-editor").addEventListener("input", () => { $("document-status").textContent = "Unsaved changes"; });
 ["connect-folder","settings-connect"].forEach(id => $(id).addEventListener("click", connectFolder));
 ["new-project-top","new-project-list","empty-create"].forEach(id => $(id).addEventListener("click", openProjectDialog));
