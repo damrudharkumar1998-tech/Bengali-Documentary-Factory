@@ -5,7 +5,7 @@ const FOLDERS = ["story", "research", "script", "narration", "visuals", "scenes"
 let rootHandle = null;
 let projects = [];
 let activeProject = null;
-let activeDocument = "research";
+let activeDocument = "story";
 let researchSources = [];
 let evidenceRecords = [];
 const DOCUMENTS = {
@@ -162,7 +162,7 @@ async function openProject(slug) {
     activeProject = { ...JSON.parse(await (await projectFile.getFile()).text()), slug };
     $("workspace-title").textContent = activeProject.title;
     $("workspace-description").textContent = activeProject.description || "Your documentary workspace.";
-    await loadDocument("research");
+    await loadDocument("story");
     await loadSources();
     await loadEvidence();
     setView("project");
